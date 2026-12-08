@@ -40,6 +40,8 @@ jobs:
 
   release:
     needs: build
+    # Windows comes first: publish whatever installers were built, even if the mac job failed or was cancelled
+    if: ${{ always() && needs.build.result != 'skipped' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -51,13 +53,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
+          shopt -s nullglob
+          FILES=(artifacts/windows/*.exe artifacts/mac/*.dmg)
+          if [ ! -e artifacts/windows ] || [ ${#FILES[@]} -eq 0 ]; then echo "no Windows installer built"; exit 1; fi
           TAG="v$(node -p "require('./package.json').version")"
           TITLE="دفتر الإيجارات ${TAG}"
           cp "README-اقرأني.txt" artifacts/ || true
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" artifacts/windows/*.exe artifacts/mac/*.dmg "artifacts/README-اقرأني.txt" --clobber
+            gh release upload "$TAG" "${FILES[@]}" "artifacts/README-اقرأني.txt" --clobber
           else
-            gh release create "$TAG" artifacts/windows/*.exe artifacts/mac/*.dmg "artifacts/README-اقرأني.txt" \
+            gh release create "$TAG" "${FILES[@]}" "artifacts/README-اقرأني.txt" \
               --title "$TITLE" \
               --notes "ملفات تثبيت دفتر الإيجارات ${TAG} - ويندوز وماك. التعليمات داخل ملف README-اقرأني.txt" \
               --latest
