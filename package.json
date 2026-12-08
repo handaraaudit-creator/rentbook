@@ -1,0 +1,75 @@
+{
+  "name": "rentbook",
+  "productName": "دفتر الإيجارات",
+  "version": "0.3.0",
+  "private": true,
+  "main": "src/desktop/main.js",
+  "scripts": {
+    "start": "node src/server/server.js",
+    "seed": "node src/server/server.js --seed",
+    "serve": "node src/server/server.js",
+    "test": "node --test test/*.test.js",
+    "dist:win": "electron-builder --win nsis --x64",
+    "dist:mac": "electron-builder --mac dmg"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^6.5.438"
+  },
+  "devDependencies": {
+    "electron": "^45.0.0",
+    "electron-builder": "^26.18.0"
+  },
+  "description": "دفتر الإيجارات - محاسبة تأجير عقارات",
+  "author": "Rentbook",
+  "build": {
+    "appId": "app.rentbook.desktop",
+    "productName": "دفتر الإيجارات",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json",
+      "node_modules/pdfjs-dist/**/*",
+      "!**/*.map",
+      "!src/**/*.test.js"
+    ],
+    "win": {
+      "artifactName": "RentBook-Setup-${version}-win-x64.${ext}",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false,
+      "executableName": "RentBook"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "language": "1025",
+      "shortcutName": "دفتر الإيجارات",
+      "uninstallDisplayName": "دفتر الإيجارات",
+      "deleteAppDataOnUninstall": false
+    },
+    "mac": {
+      "artifactName": "RentBook-${version}-mac-${arch}.${ext}",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "identity": null,
+      "category": "public.app-category.finance"
+    }
+  }
+}

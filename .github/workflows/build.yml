@@ -1,0 +1,64 @@
+name: Build desktop installers
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            script: dist:win
+            pattern: dist/*.exe
+            artifact: windows
+          - os: macos-latest
+            script: dist:mac
+            pattern: dist/*.dmg
+            artifact: mac
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Build installer
+        run: npm run ${{ matrix.script }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.pattern }}
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Create or update GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG="v$(node -p "require('./package.json').version")"
+          TITLE="دفتر الإيجارات ${TAG}"
+          cp "README-اقرأني.txt" artifacts/ || true
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" artifacts/windows/*.exe artifacts/mac/*.dmg "artifacts/README-اقرأني.txt" --clobber
+          else
+            gh release create "$TAG" artifacts/windows/*.exe artifacts/mac/*.dmg "artifacts/README-اقرأني.txt" \
+              --title "$TITLE" \
+              --notes "ملفات تثبيت دفتر الإيجارات ${TAG} - ويندوز وماك. التعليمات داخل ملف README-اقرأني.txt" \
+              --latest
+          fi

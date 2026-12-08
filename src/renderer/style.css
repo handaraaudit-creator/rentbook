@@ -1,0 +1,35 @@
+*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI","SF Arabic",Tahoma,"Noto Naskh Arabic",sans-serif;display:flex;height:100vh;background:#f4f6f8;color:#1c2733}
+aside{width:210px;background:#12344d;color:#fff;padding:18px 0;display:flex;flex-direction:column}
+aside h1{font-size:18px;margin:0 18px 18px}nav a{display:block;padding:10px 18px;color:#b9cddd;cursor:pointer}nav a.on{background:#1d4d70;color:#fff;border-inline-start:4px solid #f2b705}
+.who{margin-top:auto;padding:12px 18px;font-size:12px;color:#8fb0c8}
+main{flex:1;padding:20px 26px;overflow:auto}header{display:flex;justify-content:space-between;align-items:center}h2{margin:0 0 14px}
+button{font:inherit;padding:7px 14px;border:1px solid #c5ced6;border-radius:6px;background:#fff;cursor:pointer}button.primary{background:#12344d;color:#fff;border-color:#12344d}
+#cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.card{background:#fff;border-radius:8px;padding:12px 14px;border-inline-start:5px solid #7a8fa0}.card b{display:block;font-size:22px;margin:4px 0}.card small{color:#5b6b78}
+.card.red{border-color:#c62828}.card.amber{border-color:#f2b705}.card.blue{border-color:#1d6fa5}.card.dark{border-color:#6a1b1b}
+.bar{display:flex;justify-content:space-between;gap:12px;margin-bottom:10px}#tabs button{margin-inline-end:6px}#tabs button.on{background:#12344d;color:#fff}
+#q{width:320px;padding:7px 10px;border:1px solid #c5ced6;border-radius:6px;font:inherit}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:8px;overflow:hidden}
+th,td{padding:10px 12px;text-align:right;border-bottom:1px solid #edf0f3;font-size:14px}th{background:#eaf0f5}
+td.n{font-variant-numeric:tabular-nums}tr.late td{background:#fdecec}tr.soon td{background:#fff8e1}
+.pill{padding:2px 10px;border-radius:12px;font-size:12px;white-space:nowrap}
+.s-under_collection{background:#dcebf7;color:#134a73}.s-cashed{background:#dff3e3;color:#1b6b2e}.s-bounced{background:#fbdcdc;color:#9a1b1b}.s-postponed{background:#fdeccd;color:#8a5a00}
+.act button{padding:3px 8px;font-size:12px;margin-inline-end:4px}
+dialog{border:none;border-radius:10px;padding:20px 24px;min-width:420px;box-shadow:0 10px 40px #0004}dialog::backdrop{background:#0006}
+dialog h3{margin-top:0}label{display:block;margin:8px 0 2px;font-size:13px;color:#4a5a67}dialog input,dialog select,dialog textarea{width:100%;padding:7px;border:1px solid #c5ced6;border-radius:6px;font:inherit}
+.btns{margin-top:16px;display:flex;gap:8px;justify-content:flex-start}.err{color:#b00020;font-size:13px;margin-top:8px}
+
+#lsel{padding:7px 10px;border:1px solid #c5ced6;border-radius:6px;font:inherit;min-width:300px}
+#ltabs button.on{background:#12344d;color:#fff}h4{margin:18px 0 8px}
+.bal{font-weight:600}.neg{color:#9a1b1b}.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.thumbs a{position:relative}.thumbs img{width:96px;height:96px;object-fit:cover;border-radius:6px;border:1px solid #c5ced6}
+.thumbs .pdf{width:96px;height:96px;display:grid;place-items:center;background:#eef2f5;border-radius:6px;border:1px solid #c5ced6;font-size:12px}
+.thumbs button{position:absolute;top:2px;left:2px;padding:0 6px;font-size:12px}.rem{font-size:12px;color:#8a5a00}
+.pm-checks{background:#e8e4f7;color:#3d2c8d}.pm-monthly{background:#d9f2f0;color:#0b5f59}.s-partial{background:#fdeccd;color:#8a5a00}
+.w-draft{background:#e6e9ec;color:#455}.w-pending_owner{background:#fdeccd;color:#8a5a00}.w-approved{background:#dcebf7;color:#134a73}.w-registered{background:#dff3e3;color:#1b6b2e}
+.hint{color:#5b6b78;font-size:13px;margin:0 0 10px}.cstate{font-size:11px;color:#8a5a00;display:block}
+.sug{background:#e8f4ea;border-color:#9ccfa5!important;display:block;margin-bottom:4px}
+
+a.btn{display:inline-block;padding:6px 12px;border:1px solid #bcc6d3;border-radius:6px;background:#fff;color:#1b2a41;text-decoration:none;font-size:13px}
+.ulist{background:#fff;border-radius:8px;padding:10px 30px;margin:0 0 12px}.ulist li{margin:4px 0;font-size:14px}.ulist button{padding:2px 8px;font-size:12px}
+#xtabs button{margin-inline-end:6px}#xtabs button.on{background:#12344d;color:#fff}#tq{width:360px;padding:7px 10px;border:1px solid #c5ced6;border-radius:6px;font:inherit}
+button[disabled]{opacity:.55;cursor:not-allowed}

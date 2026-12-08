@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>دفتر الإيجارات</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<aside>
+  <h1>دفتر الإيجارات</h1>
+  <nav>
+    <a data-v="dash">لوحة التحكم</a><a data-v="props">العقارات</a><a data-v="tenants">المستأجرون</a><a data-v="contracts">العقود</a>
+    <a data-v="checks">سجل الشيكات</a><a data-v="tx">الإيرادات والمصروفات</a><a data-v="ledger">ملف المستأجر / حساب الشقة</a><a data-v="owners">كشف حساب الشريك / المالك</a><a data-v="bank">تسوية كشف البنك</a><a data-v="revenue">الإيرادات (مجمّع)</a><a data-v="vat">كشف حساب الضريبة</a><a data-v="remind">التنبيهات والتجديدات</a><a data-v="admin" class="adm">المستخدمون والنسخ الاحتياطي</a>
+  </nav>
+  <div class="who"><span id="whoami"></span> <a id="logout" style="cursor:pointer;text-decoration:underline">خروج</a></div>
+</aside>
+<main>
+<div id="v-dash" hidden>
+  <header><h2>لوحة التحكم</h2></header>
+  <div id="dbody"></div>
+</div>
+<div id="v-tenants" hidden>
+  <header><h2>المستأجرون</h2><span><a class="btn" id="txls" target="_blank">Excel</a> <a class="btn" id="tpdf" target="_blank">PDF</a> <button id="tadd" class="primary">+ مستأجر</button></span></header>
+  <section class="bar"><input id="tq" placeholder="بحث: الاسم، التليفون، الهوية، الرقم الضريبي"></section>
+  <div id="tbody"></div>
+</div>
+<div id="v-tx" hidden>
+  <header><h2>قيود الإيرادات والمصروفات</h2><span><a class="btn" id="xxls" target="_blank">Excel</a> <a class="btn" id="xpdf" target="_blank">PDF</a> <button id="xadd" class="primary">+ قيد جديد</button></span></header>
+  <p class="hint">قيود يدوية بفئات، مرتبطة بعقار أو عقد عند الحاجة. تحويلات الملاك تُقيَّد بفئة «تحويل للمالك» باسم المالك. قيود الشيكات والدفعات والبنك تظهر هنا للعرض وتُعدَّل من أماكنها.</p>
+  <section class="bar"><div id="xtabs"></div><div><label style="display:inline">من</label> <input type="date" id="xfrom"> <label style="display:inline">إلى</label> <input type="date" id="xto"></div></section>
+  <div id="xbody"></div>
+</div>
+<div id="v-checks" hidden>
+  <header><h2>سجل الشيكات الآجلة</h2><button id="add" class="primary">+ شيك جديد</button></header>
+  <p><a class="btn" id="cxls" target="_blank">Excel</a> <a class="btn" id="cpdf" target="_blank">PDF</a> <small>(يُصدّر حسب الفلتر الحالي)</small></p>
+  <section id="cards"></section>
+  <section class="bar">
+    <div id="tabs"></div>
+    <input id="q" placeholder="بحث: رقم الشيك، البنك، المستأجر، العقار">
+  </section>
+  <table><thead><tr>
+    <th>رقم الشيك</th><th>المستأجر</th><th>العقار</th><th>البنك</th><th>المبلغ (د.إ)</th><th>الاستحقاق</th><th>الحالة</th><th>إجراء</th>
+  </tr></thead><tbody id="rows"></tbody></table>
+  <div id="empty" hidden>لا توجد شيكات مطابقة</div>
+</div>
+<div id="v-contracts" hidden>
+  <header><h2>العقود</h2><div><button id="supplier">بيانات المورّد (TRN)</button> <button id="addprop">+ عقار</button> <button id="addten">+ مستأجر</button> <button id="addcon" class="primary">+ عقد جديد</button></div></header>
+  <p class="hint">مسار العقد: مسودة ← بانتظار موافقة المالك ← موافق عليه ← مسجّل. تسجيل الشيكات غير مرتبط بحالة العقد.</p>
+  <table><thead><tr><th>رقم العقد</th><th>العقار</th><th>المستأجر</th><th>الفترة</th><th>الإيجار السنوي</th><th>حالة العقد</th><th>إجراء</th></tr></thead><tbody id="crows"></tbody></table>
+</div>
+<div id="v-props" hidden>
+  <header><h2>العقارات</h2><button id="padd" class="primary">+ عقار</button></header>
+  <div id="pbody"></div>
+</div>
+<div id="v-revenue" hidden>
+  <header><h2>كشف حساب الإيرادات (كل الوحدات)</h2><span><a class="btn" id="rxls" target="_blank">Excel</a> <a class="btn" id="rpdf" target="_blank">PDF</a></span></header>
+  <section class="bar"><div><label style="display:inline">من</label> <input type="date" id="rfrom"> <label style="display:inline">إلى</label> <input type="date" id="rto"></div></section>
+  <div id="rbody"></div>
+</div>
+<div id="v-vat" hidden>
+  <header><h2>كشف حساب الضريبة</h2><span><a class="btn" id="vxls" target="_blank">Excel</a> <a class="btn" id="vpdf" target="_blank">PDF</a></span></header>
+  <section class="bar"><div><label style="display:inline">من</label> <input type="date" id="vfrom"> <label style="display:inline">إلى</label> <input type="date" id="vto"> <label style="display:inline"><input type="checkbox" id="vsum"> ملخص فقط</label></div></section>
+  <div id="vbody"></div>
+</div>
+<div id="v-admin" hidden>
+  <header><h2>المستخدمون والنسخ الاحتياطي</h2></header>
+  <h4>النسخ الاحتياطي والتصدير</h4>
+  <p id="binfo" class="hint"></p>
+  <p><button id="bnow">نسخة احتياطية الآن</button> <a class="btn" href="/export/full.json" id="fullx">تصدير كل البيانات (JSON)</a> <a class="btn" href="/export/full.xlsx" id="fullxx">تصدير كل البيانات (Excel)</a></p>
+  <p class="hint">تُؤخذ نسخة تلقائية يومياً (قاعدة البيانات + الملفات المرفوعة) وتُحفظ آخر 30 يوماً في مجلد النسخ على هذا الجهاز. انسخ هذا المجلد دورياً لقرص خارجي أو سحابة.</p>
+  <div class="err" id="aerr"></div>
+  <h4>المستخدمون</h4><div id="ubody"></div>
+  <p><button id="uadd" class="primary">+ مستخدم جديد</button></p>
+  <h4>سجل النشاط (آخر 300 عملية)</h4><div id="abody"></div>
+</div>
+<div id="v-remind" hidden>
+  <header><h2>التنبيهات والتجديدات</h2><span><a class="btn" href="/export/reminders.xlsx" target="_blank">Excel</a> <a class="btn" href="/export/reminders.pdf" target="_blank">PDF</a> <button id="rsend">إرسال التذكير بالإيميل الآن</button></span></header>
+  <div class="err" id="rmsg"></div><div id="rembody"></div>
+</div>
+<div id="v-owners" hidden>
+  <header><h2>كشف حساب الشريك / المالك</h2><span><a class="btn" id="oxls" target="_blank">Excel</a> <a class="btn" id="opdf" target="_blank">PDF</a> <button id="oshares" hidden>توزيع الملكية على العقارات</button></span></header>
+  <section class="bar"><div><select id="osel"></select> <label style="display:inline">من</label> <input type="date" id="ofrom"> <label style="display:inline">إلى</label> <input type="date" id="oto"></div></section>
+  <div class="err" id="oerr"></div><div id="obody"></div>
+</div>
+<div id="v-bank" hidden>
+  <header><h2>تسوية كشف حساب البنك الشهرية</h2><span><a class="btn" id="bxls" target="_blank">Excel</a> <a class="btn" id="bpdf" target="_blank">PDF</a></span></header>
+  <section class="bar"><div><input type="month" id="bmonth"> <label style="display:inline">استيراد كشف البنك (PDF من البنك، أو CSV: التاريخ، البيان، المبلغ، المرجع)</label> <input type="file" id="bfile" accept=".csv,text/csv,.pdf,application/pdf"> <button id="bacc">قبول الإيداعات المطابقة لدفعة واحدة</button> <button id="bigd">تجاهل كل المسحوبات غير المطابقة</button></div></section>
+  <div class="err" id="berr"></div><div id="bbody"></div>
+</div>
+<div id="v-ledger" hidden>
+  <header><h2>كشف الحساب</h2></header>
+  <section class="bar"><div id="ltabs"></div><select id="lsel"></select></section>
+  <div id="lbody"></div>
+</div>
+</main>
+<dialog id="dlg"></dialog>
+<div id="login" style="position:fixed;inset:0;background:#f4f1ea;display:none;align-items:center;justify-content:center;z-index:99"><form id="lf" style="background:#fff;padding:28px 32px;border-radius:12px;box-shadow:0 4px 24px #0002;min-width:300px"><h2 id="lt">تسجيل الدخول</h2><div id="lname"></div><label>اسم الدخول</label><input id="lu" autocomplete="username" required><label>كلمة المرور</label><input id="lp" type="password" autocomplete="current-password" required><div class="err" id="lerr"></div><p><button class="primary">دخول</button></p></form></div>
+<script src="api.js"></script><script src="boot.js"></script>
+</body></html>
