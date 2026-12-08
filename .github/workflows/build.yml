@@ -58,11 +58,11 @@ jobs:
           if [ ! -e artifacts/windows ] || [ ${#FILES[@]} -eq 0 ]; then echo "no Windows installer built"; exit 1; fi
           TAG="v$(node -p "require('./package.json').version")"
           TITLE="دفتر الإيجارات ${TAG}"
-          cp "README-اقرأني.txt" artifacts/ || true
+          cp "README-اقرأني.txt" artifacts/README-Arabic.txt
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "${FILES[@]}" "artifacts/README-اقرأني.txt" --clobber
+            gh release upload "$TAG" "${FILES[@]}" "artifacts/README-Arabic.txt" --clobber
           else
-            gh release create "$TAG" "${FILES[@]}" "artifacts/README-اقرأني.txt" \
+            gh release create "$TAG" "${FILES[@]}" "artifacts/README-Arabic.txt" \
               --title "$TITLE" \
               --notes "ملفات تثبيت دفتر الإيجارات ${TAG} - ويندوز وماك. التعليمات داخل ملف README-اقرأني.txt" \
               --latest
