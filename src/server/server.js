@@ -23,6 +23,17 @@ const routes = {
   'POST /api/transactions/save': b => store.saveTransaction(b[0] || {}),
   'POST /api/transactions/remove': b => store.removeTransaction(b[0]),
   'POST /api/categories': () => store.categories(),
+  'POST /api/partners/list': () => store.listPartners(),
+  'POST /api/partners/set': b => store.setPartners(b[0]),
+  'POST /api/partners/plan': b => store.distributionPlan(b[0]),
+  'POST /api/partners/distribute': (b, u) => store.recordDistribution(b[0], b[1], { ...(b[2] || {}), user: u.name }),
+  'POST /api/deposits/save': b => store.saveDeposit(b[0] || {}),
+  'POST /api/deposits/ledger': b => store.depositsLedger(b[0], b[1]),
+  'POST /api/bank/deposit': (b, u) => store.recordBankDeposit(b[0], b[1], u.name),
+  'POST /api/balances/get': () => store.openingBalances(),
+  'POST /api/balances/set': b => store.setOpeningBalance(b[0], b[1] || {}),
+  'POST /api/reports/monthly': b => store.monthlyReport(b[0], b[1]),
+  'POST /api/reports/grid': b => store.collectionGrid(b[0], b[1], b[2] || {}),
   'POST /api/unclassified': () => store.unclassified(),
   'POST /api/settings/get': () => store.getSettings(),
   'POST /api/settings/save': b => store.setSettings(b[0]),
@@ -167,7 +178,7 @@ http.createServer((req, res) => {
       fs.writeFileSync(path.join(UPLOADS, id), Buffer.concat(chunks)); json(res, 200, { id });
     } catch (e) { json(res, 400, { error: e.message }); } }); return;
   }
-  const em = u.pathname.match(/^\/export\/(owner|statement|checks|portfolio|revenue|vat|transactions|recon|reminders|tenants)\.(pdf|xlsx|xls)$/);
+  const em = u.pathname.match(/^\/export\/(owner|statement|checks|portfolio|revenue|vat|transactions|recon|reminders|tenants|monthly|grid|deposits)\.(pdf|xlsx|xls)$/);
   if (req.method === 'GET' && em) {
     const exporter = require('./exporter'); let rep;
     try { rep = exporter.build(store, em[1], JSON.parse(u.searchParams.get('a') || '{}')); } catch (e) { res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' }); return res.end(e.message); }

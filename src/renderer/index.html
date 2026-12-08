@@ -7,7 +7,7 @@
   <h1>دفتر الإيجارات</h1>
   <nav>
     <a data-v="dash">لوحة التحكم</a><a data-v="props">العقارات</a><a data-v="tenants">المستأجرون</a><a data-v="contracts">العقود</a>
-    <a data-v="checks">سجل الشيكات</a><a data-v="tx">الإيرادات والمصروفات</a><a data-v="ledger">ملف المستأجر / حساب الشقة</a><a data-v="owners">كشف حساب الشريك / المالك</a><a data-v="bank">تسوية كشف البنك</a><a data-v="revenue">الإيرادات (مجمّع)</a><a data-v="vat">كشف حساب الضريبة</a><a data-v="remind">التنبيهات والتجديدات</a><a data-v="admin" class="adm">المستخدمون والنسخ الاحتياطي</a>
+    <a data-v="checks">سجل الشيكات</a><a data-v="tx">الإيرادات والمصروفات</a><a data-v="deposits">تأمين الوحدات</a><a data-v="partners">الشركاء والتوزيعات</a><a data-v="monthly">التقرير الشهري</a><a data-v="grid">جدول التحصيل الشهري</a><a data-v="ledger">ملف المستأجر / حساب الشقة</a><a data-v="owners">كشف حساب الشريك / المالك</a><a data-v="bank">تسوية كشف البنك</a><a data-v="revenue">الإيرادات (مجمّع)</a><a data-v="vat">كشف حساب الضريبة</a><a data-v="remind">التنبيهات والتجديدات</a><a data-v="admin" class="adm">المستخدمون والنسخ الاحتياطي</a>
   </nav>
   <div class="who"><span id="whoami"></span> <a id="logout" style="cursor:pointer;text-decoration:underline">خروج</a></div>
 </aside>
@@ -26,6 +26,26 @@
   <p class="hint">قيود يدوية بفئات، مرتبطة بعقار أو عقد عند الحاجة. تحويلات الملاك تُقيَّد بفئة «تحويل للمالك» باسم المالك. قيود الشيكات والدفعات والبنك تظهر هنا للعرض وتُعدَّل من أماكنها.</p>
   <section class="bar"><div id="xtabs"></div><div><label style="display:inline">من</label> <input type="date" id="xfrom"> <label style="display:inline">إلى</label> <input type="date" id="xto"></div></section>
   <div id="xbody"></div>
+</div>
+<div id="v-partners" hidden>
+  <header><h2>الشركاء والتوزيعات الشهرية</h2></header>
+  <div id="pabody"></div>
+</div>
+<div id="v-deposits" hidden>
+  <header><h2>حساب تأمين الوحدات</h2><span><a class="btn" id="dpxls" target="_blank">Excel</a> <a class="btn" id="dppdf" target="_blank">PDF</a> <button id="dpadd" class="primary">+ حركة تأمين</button></span></header>
+  <p class="hint">التأمين حساب منفصل يُسترد للمستأجر، ولا يدخل في الإيرادات.</p>
+  <section class="bar"><div><label style="display:inline">من</label> <input type="date" id="dpfrom"> <label style="display:inline">إلى</label> <input type="date" id="dpto"></div></section>
+  <div id="dpbody"></div>
+</div>
+<div id="v-monthly" hidden>
+  <header><h2>التقرير الشهري</h2><span><button id="mbal">الأرصدة الافتتاحية</button> <a class="btn" id="mxls" target="_blank">Excel</a> <a class="btn" id="mpdf" target="_blank">PDF</a></span></header>
+  <section class="bar"><div><label style="display:inline">من شهر</label> <input type="month" id="mfrom"> <label style="display:inline">إلى شهر</label> <input type="month" id="mto"></div></section>
+  <div id="mbody"></div>
+</div>
+<div id="v-grid" hidden>
+  <header><h2>جدول التحصيل الشهري لكل وحدة</h2><span><a class="btn" id="gxls" target="_blank">Excel</a> <a class="btn" id="gpdf" target="_blank">PDF</a></span></header>
+  <section class="bar"><div><label style="display:inline">من شهر</label> <input type="month" id="gfrom"> <label style="display:inline">إلى شهر</label> <input type="month" id="gto"> <label style="display:inline"><input type="checkbox" id="gcom"> الوحدات التجارية فقط</label></div></section>
+  <div id="gbody"></div>
 </div>
 <div id="v-checks" hidden>
   <header><h2>سجل الشيكات الآجلة</h2><button id="add" class="primary">+ شيك جديد</button></header>

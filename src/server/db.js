@@ -5,7 +5,9 @@ const schema = require('./schema');
 const STATUSES = ['under_collection', 'partial', 'cashed', 'bounced', 'postponed'];
 const VAT_PAYMENT = 'سداد ضريبة القيمة المضافة';
 const OFFICE_FEES = { management: 'رسوم إدارة', accounting: 'رسوم حسابات', legal: 'رسوم محاماة' };
-const TABLES = ['properties', 'tenants', 'contracts', 'checks', 'check_events', 'transactions', 'users', 'attachments', 'installments', 'bank_lines', 'contract_events', 'invoices', 'property_owners'];
+const IN = ['income', 'deposit_in'], DEP = ['deposit_in', 'deposit_out'];
+const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const TABLES = ['partners', 'properties', 'tenants', 'contracts', 'checks', 'check_events', 'transactions', 'users', 'attachments', 'installments', 'bank_lines', 'contract_events', 'invoices', 'property_owners'];
 
 class Store {
   constructor(file) {
@@ -23,6 +25,9 @@ class Store {
     if (!has('transactions', 'owner_name')) this.db.exec('ALTER TABLE transactions ADD COLUMN owner_name TEXT');
     if (!has('bank_lines', 'category')) this.db.exec('ALTER TABLE bank_lines ADD COLUMN category TEXT');
     if (!has('tenants', 'payment_method')) this.db.exec("ALTER TABLE tenants ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'checks'");
+    if (!has('properties', 'building')) this.db.exec('ALTER TABLE properties ADD COLUMN building TEXT');
+    if (!has('transactions', 'tenant_id')) this.db.exec('ALTER TABLE transactions ADD COLUMN tenant_id TEXT');
+    if (!has('transactions', 'dist_month')) this.db.exec('ALTER TABLE transactions ADD COLUMN dist_month TEXT');
     if (!has('transactions', 'manual')) this.db.exec('ALTER TABLE transactions ADD COLUMN manual INTEGER NOT NULL DEFAULT 0');
     if (!has('transactions', 'installment_id')) this.db.exec('ALTER TABLE transactions ADD COLUMN installment_id TEXT');
     if (!this.db.prepare('PRAGMA table_info(checks)').all().some(c => c.name === 'installment_id'))
@@ -203,9 +208,10 @@ class Store {
     const checks = a(`SELECT c.*, t.name tenant_name, p.name property_name FROM checks c LEFT JOIN tenants t ON t.id=c.tenant_id LEFT JOIN properties p ON p.id=c.property_id
       WHERE c.deleted=0 AND c.${col}=? ORDER BY c.due_date`, id);
     // tenants have no expenses; property transactions are linked by property_id, tenant ones through their checks
-    const txs = kind === 'property'
+    let txs = kind === 'property'
       ? a('SELECT * FROM transactions WHERE deleted=0 AND property_id=? ORDER BY date, updated_at', id)
-      : a('SELECT x.* FROM transactions x WHERE x.deleted=0 AND (x.check_id IN (SELECT id FROM checks WHERE tenant_id=?) OR x.contract_id IN (SELECT id FROM contracts WHERE tenant_id=?)) ORDER BY x.date, x.updated_at', id, id);
+      : a('SELECT x.* FROM transactions x WHERE x.deleted=0 AND (x.check_id IN (SELECT id FROM checks WHERE tenant_id=?) OR x.contract_id IN (SELECT id FROM contracts WHERE tenant_id=?) OR x.tenant_id=?) ORDER BY x.date, x.updated_at', id, id, id);
+    const deposits = txs.filter(x => DEP.includes(x.kind)); txs = txs.filter(x => !DEP.includes(x.kind));
     let run = 0; const ledger = txs.map(x => ({ ...x, balance: run += x.kind === 'income' ? x.amount : -x.amount }));
     const sum = (arr, f) => arr.reduce((n, x) => n + f(x), 0);
     const open = checks.filter(c => ['under_collection', 'partial', 'postponed'].includes(c.status));
@@ -223,7 +229,8 @@ class Store {
     totals.net = sum(txs, x => x.kind === 'income' ? x.amount : -x.amount);
     const plan = this.paymentPlan(col, id, today);
     totals.plan_total = sum(plan, i => i.amount); totals.plan_paid = sum(plan, i => Math.min(i.paid, i.amount)); totals.plan_remaining = sum(plan, i => i.remaining);
-    return { kind, entity, contracts, checks, ledger, plan, totals };
+    totals.deposit_balance = deposits.reduce((n, x) => n + (x.kind === 'deposit_in' ? x.amount : -x.amount), 0);
+    return { kind, entity, contracts, checks, ledger, plan, totals, deposits };
   }
   // ---- contracts and tenant payment plans ----
   saveContract(rec) {
@@ -431,12 +438,12 @@ class Store {
     this.save('bank_lines', { ...l, status: 'matched', matched_tx_id: txId, category: 'owner_payout', note: user ? `قُيد بواسطة ${user}` : l.note });
     return txId;
   }
-  listPropertiesFull() { return this.db.prepare('SELECT id, name, kind, address, owner_name, notes FROM properties WHERE deleted=0 ORDER BY name').all(); }
+  listPropertiesFull() { return this.db.prepare('SELECT id, name, kind, address, owner_name, notes, building FROM properties WHERE deleted=0 ORDER BY name').all(); }
   saveProperty(b) {
     const name = String(b.name || '').trim(); if (!name) throw new Error('name required');
     if (b.kind && !['residential_unit', 'commercial_unit', 'commercial_building'].includes(b.kind)) throw new Error('bad property type');
     const old = b.id ? this.db.prepare('SELECT * FROM properties WHERE id=?').get(b.id) || {} : {};
-    return this.save('properties', { ...old, id: b.id, name, kind: b.kind || null, address: b.address ?? old.address ?? null, notes: b.notes ?? old.notes ?? null, owner_name: (b.owner_name || '').trim() || null });
+    return this.save('properties', { ...old, id: b.id, name, kind: b.kind || null, address: b.address ?? old.address ?? null, notes: b.notes ?? old.notes ?? null, building: b.building !== undefined ? (String(b.building || '').trim() || null) : old.building ?? null, owner_name: (b.owner_name || '').trim() || null });
   }
   // Consolidated revenue statement: ALL units in one combined ledger (client's definition of الإيرادات), with monthly totals.
   revenueStatement(from, to) {
@@ -498,7 +505,7 @@ class Store {
     let run = 0; const entries = rows.map(x => ({ date: x.date, description: x.description || '', amount: x.amount, total: run += x.amount }));
     return { owner: name, from: from || null, to: to || null, entries, totals: { payouts: run, count: entries.length } };
   }
-  ownerNames() { return this.db.prepare("SELECT DISTINCT owner_name n FROM (SELECT owner_name FROM properties WHERE deleted=0 UNION SELECT owner_name FROM transactions WHERE deleted=0 UNION SELECT owner_name FROM property_owners WHERE deleted=0) WHERE owner_name IS NOT NULL AND owner_name<>'' ORDER BY 1").all().map(r => r.n); }
+  ownerNames() { return this.db.prepare("SELECT DISTINCT owner_name n FROM (SELECT name owner_name FROM partners WHERE deleted=0 UNION SELECT owner_name FROM properties WHERE deleted=0 UNION SELECT owner_name FROM transactions WHERE deleted=0 UNION SELECT owner_name FROM property_owners WHERE deleted=0) WHERE owner_name IS NOT NULL AND owner_name<>'' ORDER BY 1").all().map(r => r.n); }
   ignoreUnmatchedDebits(month) {
     const ls = this.db.prepare("SELECT * FROM bank_lines WHERE deleted=0 AND month=? AND status='unmatched' AND amount<0").all(month);
     ls.forEach(l => this.save('bank_lines', { ...l, status: 'ignored', note: 'مصروف بنكي خارج دفتر الإيجارات' })); return ls.length;
@@ -512,9 +519,9 @@ class Store {
     const days = (a, b) => Math.abs((new Date(a) - new Date(b)) / 864e5);
     const lines = this.db.prepare("SELECT * FROM bank_lines WHERE deleted=0 AND status='unmatched' ORDER BY date").all();
     for (const l of lines) {
-      const sign = l.amount > 0 ? 'income' : 'expense'; const amt = Math.abs(l.amount);
+      const amt = Math.abs(l.amount);
       const text = `${l.description} ${l.reference}`;
-      const mine = book.filter(x => !used.has(x.id) && x.kind === sign);
+      const mine = book.filter(x => !used.has(x.id) && IN.includes(x.kind) === (l.amount > 0));
       const chq = (text.match(/CHQ\.?\s*(?:NO:?\s*)?0*(\d+)/i) || [])[1];
       const norm = v => String(v || '').replace(/\D/g, '').replace(/^0+/, '');
       const byRef = x => x.check_no && (chq ? chq === norm(x.check_no) : new RegExp(`(^|\\D)0*${norm(x.check_no)}(\\D|$)`).test(text) && norm(x.check_no));
@@ -540,7 +547,7 @@ class Store {
     const lines = this.db.prepare(`SELECT l.*, x.description book_desc, x.amount book_amount, (SELECT COUNT(*) FROM attachments a WHERE a.entity='bank_line' AND a.entity_id=l.id AND a.deleted=0) att_count FROM bank_lines l LEFT JOIN transactions x ON x.id=l.matched_tx_id
       WHERE l.deleted=0 AND l.month=? ORDER BY l.date`).all(month);
     const book = this._bookTxs().filter(x => x.date.slice(0, 7) === month);
-    const sum = (a, f) => a.reduce((n, x) => n + f(x), 0); const sgn = x => x.kind === 'income' ? x.amount : -x.amount;
+    const sum = (a, f) => a.reduce((n, x) => n + f(x), 0); const sgn = x => IN.includes(x.kind) ? x.amount : -x.amount;
     const active = lines.filter(l => l.status !== 'ignored');
     const bank_net = sum(active, l => l.amount);
     const matchedBook = this.db.prepare(`SELECT x.* FROM bank_lines l JOIN transactions x ON x.id=l.matched_tx_id WHERE l.deleted=0 AND l.month=? AND l.status='matched'`).all(month);
@@ -600,7 +607,7 @@ class Store {
         (SELECT 1 FROM bank_lines l WHERE l.deleted=0 AND l.matched_tx_id=x.id) in_bank
       FROM transactions x LEFT JOIN properties p ON p.id=x.property_id LEFT JOIN contracts c ON c.id=x.contract_id LEFT JOIN checks k ON k.id=x.check_id
       WHERE ${w.join(' AND ')} ORDER BY x.date DESC, x.updated_at DESC`).all(...p);
-    rows.forEach(r => { r.editable = !!this._manualTx(r); });
+    rows.forEach(r => { r.editable = !!this._manualTx(r) && !DEP.includes(r.kind); });
     const sum = k => rows.filter(r => r.kind === k).reduce((n, r) => n + r.amount, 0);
     return { rows, totals: { income: sum('income'), expense: sum('expense'), input_vat: rows.reduce((n, r) => n + (r.vat_amount || 0), 0), net: sum('income') - sum('expense') } };
   }
@@ -638,6 +645,128 @@ class Store {
       this.save('bank_lines', { ...l, status: 'matched', matched_tx_id: tx, flag: null, note: user ? `قُبل بواسطة ${user}` : l.note });
       this.db.exec('COMMIT'); return tx;
     } catch (e) { this.db.exec('ROLLBACK'); throw e; }
+  }
+
+  // ---- partners: shares of the WHOLE portfolio; monthly distribution = a fixed amount split by share ----
+  listPartners() { return this.db.prepare('SELECT id, name, share_pct FROM partners WHERE deleted=0 ORDER BY share_pct DESC, name').all(); }
+  setPartners(list) {
+    const clean = (list || []).map(o => ({ name: String(o.name || '').trim(), share_pct: Number(o.share_pct) }));
+    if (clean.some(o => !o.name || !(o.share_pct > 0))) throw new Error('كل شريك محتاج اسم ونسبة أكبر من صفر');
+    if (new Set(clean.map(o => o.name)).size !== clean.length) throw new Error('اسم شريك مكرر');
+    const total = clean.reduce((n, o) => n + o.share_pct, 0);
+    if (clean.length && Math.abs(total - 100) > 0.1) throw new Error(`مجموع النسب ${total.toFixed(2)}% ولازم يكون 100% (مسموح فرق تقريب 0.1)`);
+    this.db.exec('BEGIN IMMEDIATE');
+    try { this.listPartners().forEach(r => this.remove('partners', r.id)); clean.forEach(o => this.save('partners', o)); this.db.exec('COMMIT'); } catch (e) { this.db.exec('ROLLBACK'); throw e; }
+    return { total };
+  }
+  // preview of a month's distribution (nothing saved)
+  distributionPlan(amount) {
+    if (!Number.isInteger(amount) || amount <= 0) throw new Error('مبلغ التوزيع غير صحيح');
+    const ps = this.listPartners(); if (!ps.length) throw new Error('سجّل الشركاء ونسبهم أولاً');
+    return ps.map(p => ({ name: p.name, share_pct: p.share_pct, amount: Math.round(amount * p.share_pct / 100) }));
+  }
+  // records one owner-payout entry per partner (category «تحويل للمالك»), after the user confirmed the plan
+  recordDistribution(month, amount, { date, user } = {}) {
+    if (!/^\d{4}-\d{2}$/.test(month || '')) throw new Error('الشهر غير صحيح');
+    if (this.db.prepare("SELECT 1 FROM transactions WHERE deleted=0 AND category='تحويل للمالك' AND dist_month=?").get(month)) throw new Error(`توزيع شهر ${month} متسجل قبل كده`);
+    const plan = this.distributionPlan(amount), d = date || new Date().toISOString().slice(0, 10);
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const ids = plan.map(p => this.save('transactions', { kind: 'expense', category: 'تحويل للمالك', owner_name: p.name, amount: p.amount, date: d, dist_month: month, manual: 1,
+        description: `توزيع شهر ${month} - ${p.name} ${p.share_pct}%` }));
+      this.db.exec('COMMIT'); return { ids, plan, user };
+    } catch (e) { this.db.exec('ROLLBACK'); throw e; }
+  }
+  // ---- tenant security deposits: a separate refundable account, never income ----
+  saveDeposit(b) {
+    if (!['deposit_in', 'deposit_out'].includes(b.kind)) throw new Error('نوع الحركة غير صحيح');
+    if (!Number.isInteger(b.amount) || b.amount <= 0) throw new Error('المبلغ غير صحيح');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date || '')) throw new Error('التاريخ غير صحيح');
+    let tenant_id = b.tenant_id || null, property_id = b.property_id || null;
+    if (b.contract_id) { const c = this.db.prepare('SELECT * FROM contracts WHERE id=? AND deleted=0').get(b.contract_id); if (!c) throw new Error('العقد غير موجود'); tenant_id ||= c.tenant_id; property_id ||= c.property_id; }
+    if (!tenant_id) throw new Error('اختار المستأجر');
+    if (b.kind === 'deposit_out') { const bal = this.depositBalance(tenant_id); if (b.amount > bal) throw new Error(`المبلغ أكبر من رصيد تأمين المستأجر (${(bal / 100).toFixed(2)})`); }
+    return this.save('transactions', { kind: b.kind, category: b.kind === 'deposit_in' ? 'تأمين مستلم' : (b.reason === 'deduct' ? 'تأمين مخصوم' : 'تأمين مسترد'), amount: b.amount, date: b.date,
+      tenant_id, property_id, contract_id: b.contract_id || null, description: String(b.description || '').trim() || null, manual: 1 });
+  }
+  depositBalance(tenantId) { return this.db.prepare("SELECT COALESCE(SUM(CASE kind WHEN 'deposit_in' THEN amount ELSE -amount END),0) n FROM transactions WHERE deleted=0 AND kind IN ('deposit_in','deposit_out') AND tenant_id=?").get(tenantId).n; }
+  depositsLedger(from, to) {
+    const open = this.openingBalance('deposits');
+    const rows = this.db.prepare(`SELECT x.*, t.name tenant_name, p.name property_name FROM transactions x LEFT JOIN tenants t ON t.id=x.tenant_id LEFT JOIN properties p ON p.id=x.property_id
+      WHERE x.deleted=0 AND x.kind IN ('deposit_in','deposit_out') ORDER BY x.date, x.updated_at`).all();
+    let bal = open.amount; const before = rows.filter(x => from && x.date < from); before.forEach(x => { bal += x.kind === 'deposit_in' ? x.amount : -x.amount; });
+    const start = bal; const entries = rows.filter(x => (!from || x.date >= from) && (!to || x.date <= to)).map(x => ({ ...x, balance: bal += x.kind === 'deposit_in' ? x.amount : -x.amount }));
+    const byTenant = this.db.prepare(`SELECT t.id, t.name, SUM(CASE x.kind WHEN 'deposit_in' THEN x.amount ELSE -x.amount END) balance FROM transactions x JOIN tenants t ON t.id=x.tenant_id
+      WHERE x.deleted=0 AND x.kind IN ('deposit_in','deposit_out') GROUP BY t.id HAVING balance<>0 ORDER BY t.name`).all();
+    return { opening: open, start, entries, end: bal, byTenant };
+  }
+  // bank credit/debit line that is a tenant deposit received / refunded (user picks the tenant; nothing automatic)
+  recordBankDeposit(lineId, tenantId, user) {
+    const l = this.db.prepare("SELECT * FROM bank_lines WHERE id=? AND deleted=0 AND status='unmatched'").get(lineId); if (!l) throw new Error('line not available');
+    const txId = this.saveDeposit({ kind: l.amount > 0 ? 'deposit_in' : 'deposit_out', amount: Math.abs(l.amount), date: l.date, tenant_id: tenantId, description: l.description });
+    this.save('bank_lines', { ...l, status: 'matched', matched_tx_id: txId, category: 'deposit', note: user ? `قُيد بواسطة ${user}` : l.note });
+    return txId;
+  }
+  // ---- opening balances (bank, deposits, VAT) entered once by the user ----
+  openingBalance(k) { const v = this._meta('opening_' + k); return v ? JSON.parse(v) : { date: null, amount: 0 }; }
+  setOpeningBalance(k, { date, amount }) {
+    if (!['bank', 'deposits', 'vat'].includes(k)) throw new Error('bad balance');
+    if (!Number.isInteger(amount)) throw new Error('المبلغ غير صحيح'); if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('التاريخ غير صحيح');
+    this._setMeta('opening_' + k, JSON.stringify({ date: date || null, amount }));
+  }
+  openingBalances() { return { bank: this.openingBalance('bank'), deposits: this.openingBalance('deposits'), vat: this.openingBalance('vat') }; }
+  // balances at the END of a day (inclusive)
+  _balancesAt(day) {
+    const ob = this.openingBalances(), one = (sql, ...p) => this.db.prepare(sql).get(...p).n;
+    const bank = ob.bank.amount + one('SELECT COALESCE(SUM(amount),0) n FROM bank_lines WHERE deleted=0 AND date<=? AND date>=?', day, ob.bank.date || '0000');
+    const deposits = ob.deposits.amount + one("SELECT COALESCE(SUM(CASE kind WHEN 'deposit_in' THEN amount ELSE -amount END),0) n FROM transactions WHERE deleted=0 AND kind IN ('deposit_in','deposit_out') AND date<=?", day);
+    const v = this.vatStatement(ob.vat.date || null, day).totals;   // VAT collected from tenants, less input VAT and payments to the FTA
+    return { bank, deposits, vat: ob.vat.amount + v.vat_collected - v.input_vat - v.vat_paid_fta };
+  }
+  // «التقرير»: Ahmed's monthly report layout. Months as columns.
+  monthlyReport(from, to) {
+    const months = []; const f = (from || `${new Date().getFullYear()}-01`).slice(0, 7), t = (to || `${new Date().getFullYear()}-12`).slice(0, 7);
+    for (let [y, m] = f.split('-').map(Number); `${y}-${String(m).padStart(2, '0')}` <= t && months.length < 60; m === 12 ? (y++, m = 1) : m++) months.push(`${y}-${String(m).padStart(2, '0')}`);
+    const txs = this.db.prepare('SELECT * FROM transactions WHERE deleted=0').all().filter(x => months.includes(x.date.slice(0, 7)));
+    const by = (pred) => months.map(mo => txs.filter(x => x.date.startsWith(mo) && pred(x)).reduce((n, x) => n + x.amount, 0));
+    const tot = a => a.reduce((n, v) => n + v, 0), add = (a, b) => a.map((v, i) => v + b[i]);
+    const income = by(x => x.kind === 'income');
+    const skip = ['تحويل للمالك', VAT_PAYMENT];
+    const cats = [...new Set(txs.filter(x => x.kind === 'expense' && !skip.includes(x.category)).map(x => x.category || 'أخرى'))].sort((a, b) => a.localeCompare(b, 'ar'));
+    const expenses = cats.map(c => ({ label: c, values: by(x => x.kind === 'expense' && (x.category || 'أخرى') === c) }));
+    const expTotal = expenses.reduce((a, e) => add(a, e.values), months.map(() => 0));
+    const partners = this.listPartners(); const names = new Set(partners.map(p => p.name));
+    const payoutNames = [...new Set(txs.filter(x => x.category === 'تحويل للمالك').map(x => x.owner_name || ''))];
+    const dist = [...partners.map(p => ({ label: `${p.name} ${p.share_pct}%`, values: by(x => x.category === 'تحويل للمالك' && x.owner_name === p.name) })),
+      ...payoutNames.filter(n => !names.has(n)).map(n => ({ label: n || 'مالك غير محدد', values: by(x => x.category === 'تحويل للمالك' && (x.owner_name || '') === n) }))];
+    const distTotal = dist.reduce((a, e) => add(a, e.values), months.map(() => 0));
+    const net = income.map((v, i) => v - expTotal[i] - distTotal[i]);
+    const prevDay = mo => { const d = new Date(Date.UTC(+mo.slice(0, 4), +mo.slice(5) - 1, 1) - 864e5); return d.toISOString().slice(0, 10); };
+    const lastDay = mo => new Date(Date.UTC(+mo.slice(0, 4), +mo.slice(5), 0)).toISOString().slice(0, 10);
+    const open = months.map(mo => this._balancesAt(prevDay(mo))), close = months.map(mo => this._balancesAt(lastDay(mo)));
+    const props = this.db.prepare('SELECT id, name, building, kind FROM properties WHERE deleted=0').all();
+    const groups = {}; for (const p of props) (groups[p.building || 'بدون عقار رئيسي'] ||= []).push(p);
+    const units = Object.keys(groups).sort((a, b) => a.localeCompare(b, 'ar')).map(g => ({ building: g, units: groups[g].sort((a, b) => a.name.localeCompare(b.name, 'ar', { numeric: true })).map(p => ({ label: p.name, kind: p.kind, values: by(x => x.kind === 'income' && x.property_id === p.id) })) }));
+    const unlinked = by(x => x.kind === 'income' && !x.property_id);
+    return { months, monthNames: months.map(mo => `${MONTHS[+mo.slice(5) - 1]} ${mo.slice(0, 4)}`), income, expenses, expTotal, dist, distTotal, net,
+      balances: { vat: [open.map(b => b.vat), close.map(b => b.vat)], deposits: [open.map(b => b.deposits), close.map(b => b.deposits)], bank: [open.map(b => b.bank), close.map(b => b.bank)] },
+      units, unlinked, totals: { income: tot(income), expenses: tot(expTotal), dist: tot(distTotal), net: tot(net) } };
+  }
+  // «جرد»: one row per unit, money received each month (rent; deposit shown separately), «غير مدفوع» when an installment fell due that month and nothing came in.
+  collectionGrid(from, to, { commercialOnly } = {}) {
+    const months = this.monthlyReport(from, to).months;
+    const today = new Date().toISOString().slice(0, 10);
+    const props = this.db.prepare('SELECT * FROM properties WHERE deleted=0').all().filter(p => !commercialOnly || ['commercial_unit', 'commercial_building'].includes(p.kind) ||
+      this.db.prepare("SELECT 1 FROM contracts WHERE deleted=0 AND property_id=? AND usage_type='commercial'").get(p.id));
+    const rows = props.map(p => {
+      const c = this.db.prepare(`SELECT c.*, t.name tenant_name, t.payment_method, t.id tid FROM contracts c JOIN tenants t ON t.id=c.tenant_id WHERE c.deleted=0 AND c.property_id=? ORDER BY c.start_date DESC LIMIT 1`).get(p.id);
+      const inc = this.db.prepare("SELECT date, amount FROM transactions WHERE deleted=0 AND kind='income' AND property_id=?").all(p.id);
+      const due = c ? this.db.prepare('SELECT due_date FROM installments WHERE deleted=0 AND contract_id=?').all(c.id).map(i => i.due_date.slice(0, 7)) : [];
+      const cells = months.map(mo => { const v = inc.filter(x => x.date.startsWith(mo)).reduce((n, x) => n + x.amount, 0); return v ? v : (due.includes(mo) && `${mo}-01` <= today ? 'غير مدفوع' : null); });
+      return { building: p.building || '', unit: p.name, kind: p.kind, tenant: c?.tenant_name || '', method: c ? (c.payment_method === 'monthly' ? 'سداد شهري' : 'شيكات') : '', start: c?.start_date || '', end: c?.end_date || '',
+        rent: c?.annual_rent || 0, usage: c?.usage_type || '', deposit: c ? this.depositBalance(c.tid) : 0, cells, total: cells.reduce((n, v) => n + (typeof v === 'number' ? v : 0), 0) };
+    }).sort((a, b) => a.building.localeCompare(b.building, 'ar') || a.unit.localeCompare(b.unit, 'ar', { numeric: true }));
+    return { months, monthNames: months.map(mo => `${MONTHS[+mo.slice(5) - 1]} ${mo.slice(0, 4)}`), rows, totals: months.map((_, i) => rows.reduce((n, r) => n + (typeof r.cells[i] === 'number' ? r.cells[i] : 0), 0)) };
   }
 
   lookups() {

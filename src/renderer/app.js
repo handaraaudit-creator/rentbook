@@ -179,6 +179,7 @@ async function ledgerDraw() {
   const cards = [['إجمالي قيمة العقود', t.contract_value, ''], ['محصّل', t.collected, 'blue'], ['المتبقي على الشيكات', t.outstanding, 'amber'], ['متأخر', t.overdue, 'red'],
     ['شيكات مرتدة (متبقي)', t.bounced, 'dark'], ['لم تُغطَّ بشيكات بعد', t.not_yet_covered_by_checks, '']];
   if (L.kind === 'property') cards.push(['المصروفات', t.expenses, ''], ['صافي الحساب', t.net, 'blue']);
+  if (L.kind === 'tenant') cards.push(['التأمين المحتفظ به', t.deposit_balance || 0, '']);
   const tbl = (head, rows) => `<table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
   const xa = encodeURIComponent(JSON.stringify({ kind: L.kind, id: L.id }));
   $('#lbody').innerHTML = `<p><a class="btn" target="_blank" href="/export/statement.xlsx?a=${xa}">Excel</a> <a class="btn" target="_blank" href="/export/statement.pdf?a=${xa}">PDF</a></p><h3 style="margin:0 0 10px">${L.kind === 'tenant' ? 'ملف المستأجر: ' : 'حساب: '}${esc(r.entity.name)} ${L.kind === 'tenant' ? `${pmTag(r.entity.payment_method)}${r.entity.trn ? ` <small>TRN ${esc(r.entity.trn)}</small>` : ''}${r.entity.address ? ` <small>${esc(r.entity.address)}</small>` : ''} <select id="pmsel" style="font:inherit;margin-inline-start:8px"><option value="checks" ${r.entity.payment_method === 'checks' ? 'selected' : ''}>يسدّد بإيداع شيكات</option><option value="monthly" ${r.entity.payment_method === 'monthly' ? 'selected' : ''}>يسدّد شهرياً</option></select>` : ''}</h3>
@@ -226,7 +227,7 @@ async function bankDraw() {
     <h4>بنود كشف البنك</h4><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المرجع</th><th>المبلغ</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>${r.lines.map(l => `<tr data-l="${l.id}">
       <td>${dateAr(l.date)}</td><td>${esc(l.description)}</td><td>${esc(l.reference)}</td>${sign(l.amount)}
       <td>${l.status === 'matched' ? '<span class="pill s-cashed">مطابق</span>' : l.status === 'ignored' ? '<span class="pill s-postponed">متجاهَل</span>' : '<span class="pill s-bounced">غير مطابق</span>'}${l.flag ? `<div class="rem">⚠ ${esc(l.note)}</div>` : ''}</td>
-      <td class="act">${l.status === 'unmatched' ? `${(l.check_suggestions || []).map(k => `<button class="sug" data-b="acheck" data-k="${k.check_id}" title="يُسجَّل تحصيل الشيك ويُطابق مع هذا البند">تحصيل شيك ${esc(k.check_no)} · ${esc(k.tenant_name || '')}</button>`).join('')}${(l.suggestions || []).map(g => `<button class="sug" data-b="accept" data-i="${g.installment_id}" title="يسجَّل كدفعة ويُقيَّد في الدفتر">تسجيل كدفعة: ${esc(g.tenant_name)} · دفعة ${g.seq} (${dateAr(g.due_date)})</button>`).join('')}${l.amount < 0 ? `<button class="sug" data-b="owner">${l.payout_hint ? '✔ ' : ''}تحويل للمالك</button><button class="sug" data-b="fee" data-c="management">رسوم إدارة</button><button class="sug" data-b="fee" data-c="accounting">رسوم حسابات</button><button class="sug" data-b="fee" data-c="legal">رسوم محاماة</button><button class="sug" data-b="vatpay">سداد ضريبة</button>` : ''}<select class="msel"><option value="">مطابقة مع…</option>${opts}</select><button data-b="match">مطابقة</button><button data-b="ignore">تجاهل</button>` : `<button data-b="unmatch">إلغاء</button>`}<button data-b="receipt">إيصال الإيداع${l.att_count ? ` (${l.att_count})` : ''}</button></td></tr>`).join('')}</tbody></table>
+      <td class="act">${l.status === 'unmatched' ? `${(l.check_suggestions || []).map(k => `<button class="sug" data-b="acheck" data-k="${k.check_id}" title="يُسجَّل تحصيل الشيك ويُطابق مع هذا البند">تحصيل شيك ${esc(k.check_no)} · ${esc(k.tenant_name || '')}</button>`).join('')}${(l.suggestions || []).map(g => `<button class="sug" data-b="accept" data-i="${g.installment_id}" title="يسجَّل كدفعة ويُقيَّد في الدفتر">تسجيل كدفعة: ${esc(g.tenant_name)} · دفعة ${g.seq} (${dateAr(g.due_date)})</button>`).join('')}<button class="sug" data-b="deposit">${l.amount < 0 ? 'استرداد تأمين لمستأجر' : 'تأمين مستلم من مستأجر'}</button>${l.amount < 0 ? `<button class="sug" data-b="owner">${l.payout_hint ? '✔ ' : ''}تحويل للمالك</button><button class="sug" data-b="fee" data-c="management">رسوم إدارة</button><button class="sug" data-b="fee" data-c="accounting">رسوم حسابات</button><button class="sug" data-b="fee" data-c="legal">رسوم محاماة</button><button class="sug" data-b="vatpay">سداد ضريبة</button>` : ''}<select class="msel"><option value="">مطابقة مع…</option>${opts}</select><button data-b="match">مطابقة</button><button data-b="ignore">تجاهل</button>` : `<button data-b="unmatch">إلغاء</button>`}<button data-b="receipt">إيصال الإيداع${l.att_count ? ` (${l.att_count})` : ''}</button></td></tr>`).join('')}</tbody></table>
     <h4>بنود في الدفتر لم تظهر في كشف البنك (الشهر)</h4><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>${r.book_only.map(x => `<tr><td>${dateAr(x.date)}</td><td>${esc(x.description || x.category)}</td>${sign(x.kind === 'income' ? x.amount : -x.amount)}</tr>`).join('') || '<tr><td colspan="3">لا يوجد</td></tr>'}</tbody></table>`;
 }
 $('#bbody').addEventListener('click', async e => {
@@ -235,6 +236,7 @@ $('#bbody').addEventListener('click', async e => {
     if (b.dataset.b === 'receipt') { filesDialog('bank_line', id, 'إيصال الإيداع / مستند العملية (صورة أو PDF)').then(() => {}); return; }
     if (b.dataset.b === 'accept') await api.bank.acceptInstallment(id, b.dataset.i);
     if (b.dataset.b === 'acheck') await api.bank.acceptCheck(id, b.dataset.k);
+    if (b.dataset.b === 'deposit') { const lk = await api.lookups(); const t = await pickTenant(lk.tenants, b.textContent.includes('استرداد') ? 'استرداد تأمين: اختار المستأجر' : 'تأمين مستلم: اختار المستأجر'); if (!t) return; await api.bank.deposit(id, t); }
     if (b.dataset.b === 'owner') { const owners = (window._owners || []); const o = await ask('تحويل للمالك', 'اسم المالك', { value: owners[0] || '', options: owners }); if (!o) return; await api.bank.ownerPayout(id, o); }
     if (b.dataset.b === 'vatpay') await api.bank.vatPayment(id);
     if (b.dataset.b === 'fee') await api.bank.officeExpense(id, b.dataset.c);
@@ -242,6 +244,8 @@ $('#bbody').addEventListener('click', async e => {
   catch (er) { $('#berr').textContent = er.message; }
 });
 
+function pickTenant(list, title) { return new Promise(res => { const d = dialog(`<h3>${esc(title)}</h3><form method="dialog" id="pf"><select name="t" required><option value="">—</option>${list.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select>
+  <div class="btns"><button class="primary" value="ok">تأكيد</button><button value="x" formnovalidate>إلغاء</button></div></form>`); d.querySelector('#pf').onsubmit = e => res(e.submitter.value === 'ok' ? e.target.t.value : null); d.addEventListener('close', () => res(null), { once: true }); }); }
 // ---------- contracts and their approval workflow ----------
 async function contractsDraw() {
   const rows = await api.contracts.list();
@@ -343,7 +347,7 @@ $('#oshares').onclick = async () => {
 const PTYPE = { residential_unit: 'وحدة سكنية', commercial_unit: 'وحدة تجارية', commercial_building: 'مبنى تجاري' };
 async function propsDraw() {
   const rows = await api.props.list();
-  $('#pbody').innerHTML = `<table><thead><tr><th>العقار</th><th>النوع</th><th>المالك</th><th></th></tr></thead><tbody>${rows.map(p => `<tr><td>${esc(p.name)}</td><td>${PTYPE[p.kind] || '<i>غير محدد</i>'}</td><td>${esc(p.owner_name || '')}</td><td><button data-p="${p.id}">تعديل</button></td></tr>`).join('')}</tbody></table><p class="hint">رسوم الإدارة والحسابات والمحاماة مصروفات شهرية للمكتب غير مرتبطة بعقار، وتُقيَّد من تسوية البنك.</p>`;
+  $('#pbody').innerHTML = `<table><thead><tr><th>العقار</th><th>النوع</th><th>المالك</th><th></th></tr></thead><tbody>${rows.map(p => `<tr><td>${esc(p.name)}${p.building ? `<span class="cstate">${esc(p.building)}</span>` : ''}</td><td>${PTYPE[p.kind] || '<i>غير محدد</i>'}</td><td>${esc(p.owner_name || '')}</td><td><button data-p="${p.id}">تعديل</button></td></tr>`).join('')}</tbody></table><p class="hint">رسوم الإدارة والحسابات والمحاماة مصروفات شهرية للمكتب غير مرتبطة بعقار، وتُقيَّد من تسوية البنك.</p>`;
   $('#pbody').querySelectorAll('button[data-p]').forEach(b => b.onclick = () => propEdit(rows.find(r => r.id === b.dataset.p)));
 }
 function propEdit(p) {
@@ -351,10 +355,10 @@ function propEdit(p) {
   const d = dialog(`<h3>${p.id ? 'تعديل عقار' : 'عقار جديد'}</h3><form method="dialog" id="f"><label>الاسم</label><input name="name" required value="${esc(p.name || '')}">
     <label>النوع</label><select name="kind">${Object.entries(PTYPE).map(([k, v]) => `<option value="${k}" ${p.kind === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
     <label>المالك</label><input name="owner" list="onames" value="${esc(p.owner_name || '')}">
-    <label>العنوان</label><input name="address" value="${esc(p.address || '')}"><label>ملاحظات</label><textarea name="notes" rows="2">${esc(p.notes || '')}</textarea>
+    <label>العقار الرئيسي / المبنى (للتجميع في التقارير)</label><input name="building" value="${esc(p.building || '')}"><label>العنوان</label><input name="address" value="${esc(p.address || '')}"><label>ملاحظات</label><textarea name="notes" rows="2">${esc(p.notes || '')}</textarea>
     <div class="err" id="err"></div><div class="btns"><button class="primary" value="ok">حفظ</button><button value="x" formnovalidate>إلغاء</button></div></form>`);
   d.querySelector('#f').onsubmit = async ev => { if (ev.submitter.value !== 'ok') return; ev.preventDefault(); const f = Object.fromEntries(new FormData(d.querySelector('#f')));
-    try { await api.props.save({ id: p.id, name: f.name, kind: f.kind, owner_name: f.owner, address: f.address, notes: f.notes }); d.close(); propsDraw(); } catch (er) { d.querySelector('#err').textContent = er.message; } };
+    try { await api.props.save({ id: p.id, name: f.name, kind: f.kind, owner_name: f.owner, address: f.address, notes: f.notes, building: f.building }); d.close(); propsDraw(); } catch (er) { d.querySelector('#err').textContent = er.message; } };
 }
 $('#padd').onclick = () => propEdit();
 function ownerExportLinks() { const a = encodeURIComponent(JSON.stringify({ name: $('#osel').value, from: $('#ofrom').value || null, to: $('#oto').value || null })); $('#oxls').href = `/export/owner.xlsx?a=${a}`; $('#opdf').href = `/export/owner.pdf?a=${a}`; }

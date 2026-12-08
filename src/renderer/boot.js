@@ -4,7 +4,7 @@ function loadApp(user) {
   window.me = user; q('#login').style.display = 'none'; q('#whoami').textContent = 'المستخدم: ' + user.name + (user.role === 'contracts' ? ' (العقود)' : ' (محاسب)');
   if (user.role !== 'accountant') { document.querySelectorAll('nav a').forEach(a => { if (!['contracts', 'props', 'tenants'].includes(a.dataset.v)) a.style.display = 'none'; }); }
   q('#logout').onclick = async () => { await api.auth.logout(); location.reload(); };
-  for (const f of user.role === 'accountant' ? ['app.js', 'admin.js', 'more.js'] : ['app.js', 'more.js']) { const s = document.createElement('script'); s.src = f; s.async = false; document.body.appendChild(s); }
+  for (const f of user.role === 'accountant' ? ['app.js', 'admin.js', 'reports.js', 'more.js'] : ['app.js', 'more.js']) { const s = document.createElement('script'); s.src = f; s.async = false; document.body.appendChild(s); }
 }
 (async () => {
   const st = await api.auth.status(); if (st.user) return loadApp(st.user);

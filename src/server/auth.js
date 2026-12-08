@@ -1,7 +1,7 @@
 // Login, roles and activity log. Passwords: scrypt + per-user salt. Sessions: random token in an HttpOnly cookie, kept in memory.
 const crypto = require('node:crypto');
 const ROLES = { accountant: 'المحاسب (كل الصلاحيات)', contracts: 'العقود فقط' };
-const READ = new Set(['checks/list', 'contracts/list', 'contracts/history', 'properties/full', 'settings/get', 'invoices/installments', 'invoices/list', 'bank/recon', 'revenue', 'reminders', 'vat', 'office/expenses', 'checks/history', 'attachments/list', 'tenants/profile', 'owners/list', 'owners/statement', 'owners/property', 'properties/list', 'statement', 'summary', 'lookups', 'today', 'tenants/list', 'transactions/list', 'categories', 'unclassified']);
+const READ = new Set(['checks/list', 'contracts/list', 'contracts/history', 'properties/full', 'settings/get', 'invoices/installments', 'invoices/list', 'bank/recon', 'revenue', 'reminders', 'vat', 'office/expenses', 'checks/history', 'attachments/list', 'tenants/profile', 'owners/list', 'owners/statement', 'owners/property', 'properties/list', 'statement', 'summary', 'lookups', 'today', 'tenants/list', 'transactions/list', 'categories', 'unclassified', 'partners/list', 'partners/plan', 'deposits/ledger', 'balances/get', 'reports/monthly', 'reports/grid']);
 // what the contracts-only role may call
 const CONTRACTS_OK = new Set(['contracts/list', 'contracts/save', 'contracts/transition', 'contracts/history', 'contracts/billing', 'properties/list', 'properties/full', 'properties/save', 'tenants/save', 'tenants/list', 'tenants/details', 'settings/get', 'lookups', 'today', 'attachments/list']);
 class Auth {

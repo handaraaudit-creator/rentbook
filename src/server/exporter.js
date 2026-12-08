@@ -65,6 +65,31 @@ function build(store, report, a) {
       { heading: 'عقود تنتهي خلال 90 يوماً', cols: ['الوحدة', 'المستأجر', 'العقد', 'ينتهي', 'المتبقي'], rows: r.contracts.map(c => [c.property_name, c.tenant_name, c.contract_no, c.end_date, dt(c.days)]) },
       { heading: 'شيكات تستحق خلال 7 أيام أو متأخرة', cols: ['الشيك', 'المستأجر', 'الوحدة', 'الاستحقاق', 'المتبقي (د.إ)', ''], rows: r.checks.map(k => [k.check_no, k.tenant_name, k.property_name, k.due_date, m(k.remaining), dt(k.days)]) }] };
   }
+  if (report === 'monthly') {
+    const r = store.monthlyReport(a.from, a.to), row = (l, v) => [l, ...v.map(m), m(v.reduce((n, x) => n + x, 0))], bal = (l, v) => [l, ...v.map(m), ''];
+    const PTK = { residential_unit: 'سكني', commercial_unit: 'تجاري', commercial_building: 'تجاري' };
+    return { title: a.title || 'التقرير الشهري', subtitle: `${r.monthNames[0]} إلى ${r.monthNames[r.monthNames.length - 1]}`, sections: [
+      { heading: '', cols: ['البيان', ...r.monthNames, 'الإجمالي'], rows: [row('الإيرادات المحصلة', r.income), ...r.expenses.map(e => row(e.label, e.values)), row('إجمالي المصروفات', r.expTotal),
+        ...r.dist.map(e => row(e.label, e.values)), row('التوزيعات الشهرية', r.distTotal), row('الصافي', r.net),
+        bal('رصيد VAT أول الشهر', r.balances.vat[0]), bal('رصيد VAT آخر الشهر', r.balances.vat[1]), bal('رصيد التأمينات أول الشهر', r.balances.deposits[0]), bal('رصيد التأمينات آخر الشهر', r.balances.deposits[1]),
+        bal('رصيد البنك أول الشهر', r.balances.bank[0]), bal('رصيد البنك آخر الشهر', r.balances.bank[1])] },
+      { heading: 'الإيرادات لكل وحدة', cols: ['الوحدة', ...r.monthNames, 'الإجمالي'], rows: [...r.units.flatMap(g => [[g.building], ...g.units.map(u => row(`${u.label}${PTK[u.kind] ? ' ' + PTK[u.kind] : ''}`, u.values))]),
+        ...(r.unlinked.some(Boolean) ? [row('إيراد غير مرتبط بوحدة', r.unlinked)] : []), row('الإجمالي', r.income)] }] };
+  }
+  if (report === 'grid') {
+    const r = store.collectionGrid(a.from, a.to, { commercialOnly: !!a.commercial }), U = { residential: 'سكني', commercial: 'تجاري' };
+    return { title: a.commercial ? 'جدول التحصيل الشهري - الوحدات التجارية' : 'جدول التحصيل الشهري لكل وحدة', subtitle: `${r.monthNames[0]} إلى ${r.monthNames[r.monthNames.length - 1]}`, sections: [
+      { heading: '', cols: ['م', 'العقار', 'الوحدة', 'نوع الاستخدام', 'المستأجر', 'طريقة التحصيل', 'بداية العقد', 'نهاية العقد', 'الإيجار السنوي', 'التأمين', ...r.monthNames, 'الإجمالي'],
+        rows: [...r.rows.map((x, i) => [i + 1, x.building, x.unit, U[x.usage] || 'غير مصنف', x.tenant, x.method, x.start, x.end, x.rent ? m(x.rent) : '', x.deposit ? m(x.deposit) : '', ...x.cells.map(v => typeof v === 'number' ? m(v) : v || ''), m(x.total)]),
+          ['', '', 'الإجمالي', '', '', '', '', '', '', '', ...r.totals.map(m), m(r.totals.reduce((n, v) => n + v, 0))]] }] };
+  }
+  if (report === 'deposits') {
+    const r = store.depositsLedger(a.from, a.to);
+    return { title: 'حساب تأمين الوحدات', subtitle: `الفترة: ${a.from || 'البداية'} إلى ${a.to || 'اليوم'}`, sections: [
+      { heading: 'الحركات', cols: ['التاريخ', 'المستأجر', 'الوحدة', 'البيان', 'مدين (مستلم)', 'دائن (مسترد/مخصوم)', 'الرصيد'], rows: [['', '', '', 'رصيد أول المدة', '', '', m(r.start)],
+        ...r.entries.map(x => [x.date, x.tenant_name, x.property_name, x.description || x.category, x.kind === 'deposit_in' ? m(x.amount) : '', x.kind === 'deposit_out' ? m(x.amount) : '', m(x.balance)]), ['', '', '', 'رصيد آخر المدة', '', '', m(r.end)]] },
+      { heading: 'التأمين المحتفظ به لكل مستأجر', cols: ['المستأجر', 'الرصيد'], rows: r.byTenant.map(t => [t.name, m(t.balance)]) }] };
+  }
   if (report === 'tenants') {
     const PMT = { checks: 'شيكات آجلة', monthly: 'سداد شهري' };
     return { title: 'سجل المستأجرين', subtitle: '', sections: [{ heading: '', cols: ['الاسم', 'التليفون', 'الهوية', 'العنوان', 'الرقم الضريبي', 'طريقة السداد', 'عدد العقود', 'شيكات مفتوحة (د.إ)', 'ملاحظات'],

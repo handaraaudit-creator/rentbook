@@ -75,6 +75,8 @@ module.exports = [
   issued_by TEXT, reason TEXT, is_demo INTEGER NOT NULL DEFAULT 0, ${SYNC})`,
 `CREATE TABLE IF NOT EXISTS property_owners (   -- partners/owners per property with ownership share; none = properties.owner_name at 100%
   id TEXT PRIMARY KEY, property_id TEXT NOT NULL, owner_name TEXT NOT NULL, share_pct REAL NOT NULL, ${SYNC})`,
+`CREATE TABLE IF NOT EXISTS partners (           -- partners/heirs who share the WHOLE portfolio (all properties) by percentage
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, share_pct REAL NOT NULL, ${SYNC})`,
 `CREATE INDEX IF NOT EXISTS idx_checks_due ON checks(due_date, status)`,
 `CREATE INDEX IF NOT EXISTS idx_checks_contract ON checks(contract_id)`,
 `CREATE INDEX IF NOT EXISTS idx_contracts_end ON contracts(end_date)`,

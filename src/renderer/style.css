@@ -33,3 +33,7 @@ a.btn{display:inline-block;padding:6px 12px;border:1px solid #bcc6d3;border-radi
 .ulist{background:#fff;border-radius:8px;padding:10px 30px;margin:0 0 12px}.ulist li{margin:4px 0;font-size:14px}.ulist button{padding:2px 8px;font-size:12px}
 #xtabs button{margin-inline-end:6px}#xtabs button.on{background:#12344d;color:#fff}#tq{width:360px;padding:7px 10px;border:1px solid #c5ced6;border-radius:6px;font:inherit}
 button[disabled]{opacity:.55;cursor:not-allowed}
+.wide{overflow-x:auto;margin-bottom:12px}table.rep td,table.rep th{white-space:nowrap;padding:6px 9px;font-size:13px}table.rep tr.hl td{font-weight:700;background:#f2f6fa}table.rep tr.sub td{color:#4a5a67;font-size:12px}
+table.rep tr.grp td{background:#e6edf5;font-weight:700}td.unpaid{color:#b00020;font-size:12px;white-space:nowrap}
+form.inline{display:flex;flex-wrap:wrap;gap:8px;align-items:end;background:#fff;padding:12px;border-radius:8px}form.inline label{margin:0}form.inline input{padding:6px;border:1px solid #c5ced6;border-radius:6px;font:inherit}
+.two{display:flex;gap:8px}
