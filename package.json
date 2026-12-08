@@ -9,8 +9,8 @@
     "seed": "node src/server/server.js --seed",
     "serve": "node src/server/server.js",
     "test": "node --test test/*.test.js",
-    "dist:win": "electron-builder --win nsis --x64",
-    "dist:mac": "electron-builder --mac dmg"
+    "dist:win": "electron-builder --win nsis --x64 --publish never",
+    "dist:mac": "electron-builder --mac dmg --publish never"
   },
   "dependencies": {
     "pdfjs-dist": "^6.5.438"
